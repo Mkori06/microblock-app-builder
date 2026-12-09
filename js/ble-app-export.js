@@ -771,28 +771,125 @@ ${swBlock}${dynamicManifestBlock}
         return bytes;
     }
 
-    function encodeProjectToHash(project) {
-        const compact = {
-            name: project.name || project.appName || "LogicBot Controller",
-            ble: project.ble,
-            wifi: project.wifi,
-            screen: project.screen,
-            theme: project.theme,
-            activeScreenId: project.activeScreenId || (project.screens && project.screens[0] && project.screens[0].id),
-            screens: project.screens || []
+    const WIDGET_TYPES = ["button", "switch", "slider", "dpad", "display", "led", "label"];
+    const DEF_BLE = {
+        deviceNamePrefix: "LogicBot",
+        filterByPrefix: true,
+        serviceUuid: "6e400001-b5a3-f393-e0a9-e50e24dcca9e",
+        rxUuid: "6e400002-b5a3-f393-e0a9-e50e24dcca9e",
+        txUuid: "6e400003-b5a3-f393-e0a9-e50e24dcca9e"
+    };
+    const DEF_WIFI = { protocol: "ws", host: "192.168.4.1", port: 81, path: "/" };
+
+    function packCompactProject(project) {
+        const b = project.ble || {};
+        const w = project.wifi || {};
+        const s = project.screen || {};
+        const t = project.theme || {};
+        const bleDiff = {};
+        Object.keys(DEF_BLE).forEach((k) => {
+            if (b[k] !== undefined && b[k] !== DEF_BLE[k]) bleDiff[k] = b[k];
+        });
+        const wifiDiff = {};
+        Object.keys(DEF_WIFI).forEach((k) => {
+            if (w[k] !== undefined && w[k] !== DEF_WIFI[k]) wifiDiff[k] = w[k];
+        });
+        const screens = (project.screens || []).map((scr) => [
+            scr.name || "Screen1",
+            (scr.widgets || []).map((wg) => {
+                const ti = WIDGET_TYPES.indexOf(wg.type);
+                const props = {};
+                if (wg.props) {
+                    Object.keys(wg.props).forEach((pk) => {
+                        const val = wg.props[pk];
+                        if (val !== undefined && val !== "" && val !== null) {
+                            props[pk] = val;
+                        }
+                    });
+                }
+                const fs = wg.fontSize !== undefined && wg.fontSize !== null ? Number(wg.fontSize) : null;
+                return [
+                    ti >= 0 ? ti : wg.type,
+                    Math.round(wg.x || 0),
+                    Math.round(wg.y || 0),
+                    Math.round(wg.w || 100),
+                    Math.round(wg.h || 50),
+                    fs,
+                    props
+                ];
+            })
+        ]);
+        const meta = [];
+        meta.push(project.name || project.appName || "LogicBot Controller");
+        meta.push(Math.round(s.width || 393));
+        meta.push(Math.round(s.height || 852));
+        meta.push(t.accent && t.accent !== "#3b82f6" ? t.accent : "");
+        meta.push(t.background && t.background !== "#0f172a" ? t.background : "");
+        meta.push(Object.keys(bleDiff).length ? bleDiff : 0);
+        meta.push(Object.keys(wifiDiff).length ? wifiDiff : 0);
+        return [meta, screens];
+    }
+
+    function unpackCompactProject(arr) {
+        if (!Array.isArray(arr) || arr.length < 2) throw new Error("Invalid compact app payload.");
+        const [meta, rawScreens] = arr;
+        const ble = { ...DEF_BLE, ...(meta[5] && typeof meta[5] === "object" ? meta[5] : {}) };
+        const wifi = { ...DEF_WIFI, ...(meta[6] && typeof meta[6] === "object" ? meta[6] : {}) };
+        let wCounter = 1;
+        const screens = (rawScreens || []).map((scr, idx) => ({
+            id: "s" + (idx + 1),
+            name: scr[0] || ("Screen" + (idx + 1)),
+            widgets: (scr[1] || []).map((w) => {
+                const type = typeof w[0] === "number" ? (WIDGET_TYPES[w[0]] || "button") : w[0];
+                const out = {
+                    id: "w" + (wCounter++),
+                    type,
+                    x: w[1],
+                    y: w[2],
+                    w: w[3],
+                    h: w[4],
+                    props: w[6] || {}
+                };
+                if (w[5] !== null && w[5] !== undefined) out.fontSize = w[5];
+                return out;
+            })
+        }));
+        return {
+            name: meta[0] || "LogicBot Controller",
+            ble,
+            wifi,
+            screen: { preset: "responsive", width: meta[1] || 393, height: meta[2] || 852 },
+            theme: { accent: meta[3] || "#3b82f6", background: meta[4] || "#0f172a" },
+            activeScreenId: screens[0] ? screens[0].id : "s1",
+            screens
         };
-        const rawBytes = new TextEncoder().encode(JSON.stringify(compact));
+    }
+
+    function encodeProjectToHash(project) {
+        const packed = packCompactProject(project);
+        const rawBytes = new TextEncoder().encode(JSON.stringify(packed));
         if (root.pako && typeof root.pako.deflateRaw === "function") {
-            const compressed = root.pako.deflateRaw(rawBytes);
-            return "z:" + bytesToBase64Url(compressed);
+            const compressed = root.pako.deflateRaw(rawBytes, { level: 9 });
+            return "c:" + bytesToBase64Url(compressed);
         }
-        return bytesToBase64Url(rawBytes);
+        return "u:" + bytesToBase64Url(rawBytes);
     }
 
     function decodeProjectFromHash(hashValue) {
         const raw = String(hashValue || "").replace(/^#/, "");
         const token = raw.startsWith("app=") ? raw.slice(4) : raw;
         if (!token) return null;
+        if (token.startsWith("c:") || token.startsWith("u:")) {
+            const bytes = token.startsWith("c:")
+                ? (function () {
+                    if (!root.pako || typeof root.pako.inflateRaw !== "function") {
+                        throw new Error("Compression runtime (pako) not loaded.");
+                    }
+                    return root.pako.inflateRaw(base64UrlToBytes(token.slice(2)));
+                })()
+                : base64UrlToBytes(token.slice(2));
+            return unpackCompactProject(JSON.parse(new TextDecoder().decode(bytes)));
+        }
         let jsonBytes;
         if (token.startsWith("z:")) {
             if (!root.pako || typeof root.pako.inflateRaw !== "function") {

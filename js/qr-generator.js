@@ -298,13 +298,15 @@
             if (!isFunc[i][6]) setFunc(i, 6, dark);
         }
 
-        // Alignment patterns
+        // Alignment patterns (only skip positions overlapping the 3 finder patterns)
         const pos = ALIGNMENT_POSITIONS[version];
         for (let i = 0; i < pos.length; i += 1) {
             for (let j = 0; j < pos.length; j += 1) {
                 const r = pos[i];
                 const c = pos[j];
-                if (isFunc[r][c]) continue;
+                if ((r <= 8 && c <= 8) || (r <= 8 && c >= size - 8) || (r >= size - 8 && c <= 8)) {
+                    continue;
+                }
                 for (let dr = -2; dr <= 2; dr += 1) {
                     for (let dc = -2; dc <= 2; dc += 1) {
                         const dark = Math.max(Math.abs(dr), Math.abs(dc)) !== 1;
@@ -520,18 +522,24 @@
 
     function renderToCanvas(canvas, text, options) {
         const opts = options || {};
-        const targetPx = Math.max(120, Number(opts.size) || 220);
-        const quiet = Number.isFinite(opts.margin) ? Math.max(2, opts.margin) : 4;
-        const fg = opts.darkColor || "#0f172a";
+        const targetPx = Math.max(160, Number(opts.size) || 240);
+        const quiet = Number.isFinite(opts.margin) ? Math.max(4, opts.margin) : 4;
+        const fg = opts.darkColor || "#000000";
         const bg = opts.lightColor || "#ffffff";
 
         const qr = toMatrix(text);
         const totalModules = qr.size + quiet * 2;
-        const scale = Math.max(2, Math.floor(targetPx / totalModules));
+        const scale = Math.max(3, Math.floor(targetPx / totalModules));
         const pxSize = totalModules * scale;
 
         canvas.width = pxSize;
         canvas.height = pxSize;
+        if (canvas.style) {
+            const maxDisplay = Number(opts.maxDisplayPx) || 240;
+            const displaySize = pxSize <= maxDisplay ? pxSize : maxDisplay;
+            canvas.style.width = `${displaySize}px`;
+            canvas.style.height = `${displaySize}px`;
+        }
         const ctx = canvas.getContext("2d");
         ctx.fillStyle = bg;
         ctx.fillRect(0, 0, pxSize, pxSize);

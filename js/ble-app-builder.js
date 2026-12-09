@@ -961,13 +961,13 @@
                 let shareUrl = "";
                 if (window.BleAppPwaExporter && window.BleAppPwaExporter.encodeProjectToHash) {
                     const hashToken = window.BleAppPwaExporter.encodeProjectToHash(target);
-                    shareUrl = new URL(`ble-app-player.html#app=${hashToken}`, window.location.href).href;
+                    shareUrl = new URL(`p.html#${hashToken}`, window.location.href).href;
                 }
                 webBox.innerHTML = `
                     <h3><i class="fab fa-github"></i> Run / Install PWA via QR Code &amp; Link (No Server Required)</h3>
                     <div style="display:flex; gap:14px; align-items:center; flex-wrap:wrap;">
-                        <div id="share-qr-wrap" style="display:flex; flex-direction:column; align-items:center; gap:5px; background:#ffffff; padding:8px; border-radius:10px; flex-shrink:0;">
-                            <canvas id="share-qr-canvas" width="176" height="176" style="display:block; width:176px; height:176px; image-rendering:pixelated;"></canvas>
+                        <div id="share-qr-wrap" style="display:flex; flex-direction:column; align-items:center; gap:5px; background:#ffffff; padding:12px; border-radius:10px; flex-shrink:0;">
+                            <canvas id="share-qr-canvas" width="220" height="220" style="display:block; image-rendering:pixelated;"></canvas>
                         </div>
                         <div style="flex:1; min-width:220px; display:flex; flex-direction:column; gap:10px;">
                             <p style="font-size:12px; color:#cbd5e1;">
@@ -999,13 +999,13 @@
 
                 if (shareUrl && window.QrCodeGenerator && window.QrCodeGenerator.renderToCanvas) {
                     try {
-                        const qrMeta = window.QrCodeGenerator.renderToCanvas(qrCanvas, shareUrl, { size: 176, margin: 3 });
-                        qrCanvas.title = `QR v${qrMeta.version} (${qrMeta.byteLength} bytes)`;
+                        const qrMeta = window.QrCodeGenerator.renderToCanvas(qrCanvas, shareUrl, { size: 220, margin: 4, maxDisplayPx: 230 });
+                        qrCanvas.title = `QR v${qrMeta.version} (${qrMeta.size}x${qrMeta.size}, ${qrMeta.byteLength} bytes)`;
                         if (window.location.protocol === "file:") {
                             webShareStatus.textContent = "Opened via file:// — host on GitHub Pages so phones can open the QR link over HTTPS.";
                             webShareStatus.style.color = "#fcd34d";
                         } else {
-                            webShareStatus.textContent = `QR ready (${shareUrl.length} chars). Scan with your phone camera!`;
+                            webShareStatus.textContent = `Compact QR v${qrMeta.version} (${qrMeta.size}×${qrMeta.size}, ${shareUrl.length} chars). Scan with your phone camera!`;
                         }
                     } catch (err) {
                         qrWrap.style.display = "none";
