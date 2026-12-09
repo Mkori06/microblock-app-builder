@@ -100,6 +100,7 @@ self.addEventListener("fetch", (event) => {
         const opts = options || {};
         const includeManifest = opts.includeManifest !== false;
         const enablePlayerDownload = opts.enablePlayerDownload === true;
+        const enablePlayerInstall = opts.enablePlayerInstall === true;
         const appName = project.name || project.appName || "LogicBot Controller";
         const accent = (project.theme && project.theme.accent) || "#3b82f6";
         const bg = (project.theme && project.theme.background) || "#0f172a";
@@ -107,6 +108,7 @@ self.addEventListener("fetch", (event) => {
         const iconTag = includeManifest
             ? '\n  <link rel="icon" href="./icon.svg" type="image/svg+xml">'
             : '\n  <link rel="icon" href="favicon.ico" sizes="64x64">';
+        const installBtnStyle = enablePlayerInstall ? "" : ' style="display:none;"';
         const downloadBtnHtml = enablePlayerDownload
             ? '\n        <button type="button" id="download-pwa-btn" class="pill-btn" title="Download standalone PWA (.zip)">PWA .zip</button>'
             : "";
@@ -183,7 +185,7 @@ self.addEventListener("fetch", (event) => {
         <span class="app-title" id="app-title">${escapeHtml(appName)}</span>
       </div>
       <div class="topbar-actions">
-        <button type="button" id="install-btn" class="pill-btn primary" style="display:none;">Install App</button>${downloadBtnHtml}
+        <button type="button" id="install-btn" class="pill-btn primary"${installBtnStyle}>Install App</button>${downloadBtnHtml}
         <button type="button" id="connect-btn" class="pill-btn">
           <span class="dot"></span>
           <span id="connect-label">Connect</span>
@@ -231,6 +233,20 @@ self.addEventListener("fetch", (event) => {
     </div>
   </div>
 
+  <div class="modal-bg" id="install-help-modal">
+    <div class="modal">
+      <h3>Install Mobile App (PWA)</h3>
+      <p style="font-size:12px; color:#cbd5e1; line-height:1.5;">
+        <strong>Android (Chrome / Edge):</strong> Tap the browser menu (<strong>⋮</strong>) at the top-right and choose <strong>Add to Home screen</strong> or <strong>Install app</strong>.<br><br>
+        <strong>iPhone / iPad (Safari):</strong> Tap <strong>Share</strong> and choose <strong>Add to Home Screen</strong>.
+      </p>
+      <div class="modal-actions" style="justify-content:space-between;">
+        <button type="button" id="btn-install-help-zip" class="pill-btn">Download PWA (.zip)</button>
+        <button type="button" id="btn-install-help-close" class="pill-btn primary">Done</button>
+      </div>
+    </div>
+  </div>
+
   <script src="./app.js"></script>
 </body>
 </html>
@@ -241,7 +257,7 @@ self.addEventListener("fetch", (event) => {
         const opts = options || {};
         const registerServiceWorker = opts.registerServiceWorker !== false;
         const serviceWorkerPath = opts.serviceWorkerPath || (registerServiceWorker ? "./sw.js" : "");
-        const enableDynamicManifest = opts.enableDynamicManifest === true;
+        const enablePlayerInstall = opts.enablePlayerInstall === true;
         const cleanConfig = JSON.stringify({
             appName: project.name || project.appName || "LogicBot Controller",
             ble: project.ble,
@@ -252,24 +268,22 @@ self.addEventListener("fetch", (event) => {
             screens: project.screens
         }).replace(/<\//g, "<\\/");
         const swBlock = serviceWorkerPath
-            ? `\n  if ("serviceWorker" in navigator) {\n    window.addEventListener("load", () => {\n      navigator.serviceWorker.register(${JSON.stringify(serviceWorkerPath)}).catch(() => {});\n    });\n  }\n`
-            : "";
-        const dynamicManifestBlock = enableDynamicManifest
-            ? `\n  (function attachDynamicPwaManifest() {\n    try {\n      const makePngIcon = (sz) => {\n        const c = document.createElement("canvas");\n        c.width = sz; c.height = sz;\n        const ctx = c.getContext("2d");\n        const r = Math.round(sz * 0.22);\n        ctx.fillStyle = (PROJECT.theme && PROJECT.theme.background) || "#0f172a";\n        ctx.beginPath();\n        ctx.moveTo(r, 0); ctx.arcTo(sz, 0, sz, sz, r); ctx.arcTo(sz, sz, 0, sz, r);\n        ctx.arcTo(0, sz, 0, 0, r); ctx.arcTo(0, 0, sz, 0, r); ctx.closePath();\n        ctx.fill();\n        ctx.strokeStyle = (PROJECT.theme && PROJECT.theme.accent) || "#3b82f6";\n        ctx.lineWidth = Math.max(4, Math.round(sz * 0.05));\n        ctx.lineCap = "round"; ctx.lineJoin = "round";\n        ctx.beginPath();\n        const cx = sz * 0.5, cy = sz * 0.5, u = sz * 0.2;\n        ctx.moveTo(cx - u * 0.65, cy - u * 0.65); ctx.lineTo(cx + u * 0.65, cy + u * 0.65);\n        ctx.lineTo(cx, cy + u * 1.3); ctx.lineTo(cx, cy - u * 1.3);\n        ctx.lineTo(cx + u * 0.65, cy - u * 0.65); ctx.lineTo(cx - u * 0.65, cy + u * 0.65);\n        ctx.stroke();\n        return c.toDataURL("image/png");\n      };\n      const manifest = {\n        name: PROJECT.appName || "LogicBot Controller",\n        short_name: (PROJECT.appName || "LogicBot").slice(0, 12),\n        start_url: window.location.href,\n        scope: "./",\n        display: "standalone",\n        orientation: "portrait",\n        background_color: (PROJECT.theme && PROJECT.theme.background) || "#0f172a",\n        theme_color: (PROJECT.theme && PROJECT.theme.accent) || "#3b82f6",\n        icons: [\n          { src: makePngIcon(192), sizes: "192x192", type: "image/png", purpose: "any" },\n          { src: makePngIcon(512), sizes: "512x512", type: "image/png", purpose: "any" }\n        ]\n      };\n      const blobUrl = URL.createObjectURL(new Blob([JSON.stringify(manifest)], { type: "application/manifest+json" }));\n      const link = document.createElement("link");\n      link.rel = "manifest";\n      link.href = blobUrl;\n      document.head.appendChild(link);\n    } catch (_e) {}\n  })();\n`
+            ? `\n  if ("serviceWorker" in navigator) {\n    navigator.serviceWorker.register(${JSON.stringify(serviceWorkerPath)}).catch(() => {});\n  }\n`
             : "";
 
         return `(function () {
   "use strict";
   const PROJECT = ${cleanConfig};
+  const ENABLE_PLAYER_INSTALL = ${enablePlayerInstall ? "true" : "false"};
   const DEFAULT_FONTS = { button: 14, switch: 13, slider: 12, dpad: 15, display: 24, led: 13, label: 16 };
   const ICONS = {
     "fa-bolt": "⚡", "fa-power-off": "⏻", "fa-lightbulb": "💡",
     "fa-play": "▶", "fa-stop": "■", "fa-rocket": "🚀"
   };
-${swBlock}${dynamicManifestBlock}
+${swBlock}
 
   let activeScreenId = PROJECT.activeScreenId || PROJECT.screens[0].id;
-  let deferredInstall = null;
+  let deferredInstall = (typeof window !== "undefined" && window.__deferredInstallPrompt) || null;
   const ble = { device: null, rxChar: null, txChar: null, connected: false, rxBuf: "", queue: Promise.resolve(), timers: new Map() };
   const wifi = { connected: false, proto: "ws", socket: null, baseUrl: "" };
 
@@ -705,42 +719,77 @@ ${swBlock}${dynamicManifestBlock}
     document.getElementById("log-arrow").textContent = open ? "▼" : "▲";
   });
 
+  const isStandalone = (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) || window.navigator.standalone === true;
+  if (isStandalone && elInstallBtn) {
+    elInstallBtn.style.display = "none";
+  }
+
   window.addEventListener("beforeinstallprompt", (e) => {
     e.preventDefault();
     deferredInstall = e;
-    elInstallBtn.style.display = "inline-flex";
+    if (typeof window !== "undefined") window.__deferredInstallPrompt = e;
+    if (!isStandalone) elInstallBtn.style.display = "inline-flex";
   });
 
-  elInstallBtn.addEventListener("click", async () => {
-    if (!deferredInstall) return;
-    deferredInstall.prompt();
-    await deferredInstall.userChoice;
+  window.addEventListener("appinstalled", () => {
     deferredInstall = null;
+    if (typeof window !== "undefined") window.__deferredInstallPrompt = null;
     elInstallBtn.style.display = "none";
+    log("App installed to Home Screen!", "sys");
+  });
+
+  const elInstallHelpModal = document.getElementById("install-help-modal");
+  const elInstallHelpClose = document.getElementById("btn-install-help-close");
+  const elInstallHelpZip = document.getElementById("btn-install-help-zip");
+  if (elInstallHelpClose && elInstallHelpModal) {
+    elInstallHelpClose.addEventListener("click", () => elInstallHelpModal.classList.remove("open"));
+  }
+
+  async function downloadPwaZipFromPlayer() {
+    if (!window.BleAppPwaExporter || !window.BleAppPwaExporter.exportProjectAsPwaZip) {
+      log("PWA exporter unavailable.", "err");
+      return;
+    }
+    try {
+      const { blob, fileName } = await window.BleAppPwaExporter.exportProjectAsPwaZip(PROJECT);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      log("Downloaded " + fileName + ".", "sys");
+    } catch (err) {
+      log("PWA download failed: " + err.message, "err");
+    }
+  }
+
+  if (elInstallHelpZip) {
+    elInstallHelpZip.addEventListener("click", () => {
+      if (elInstallHelpModal) elInstallHelpModal.classList.remove("open");
+      downloadPwaZipFromPlayer();
+    });
+  }
+
+  elInstallBtn.addEventListener("click", async () => {
+    const promptEvt = deferredInstall || (typeof window !== "undefined" && window.__deferredInstallPrompt);
+    if (promptEvt) {
+      promptEvt.prompt();
+      await promptEvt.userChoice;
+      deferredInstall = null;
+      if (typeof window !== "undefined") window.__deferredInstallPrompt = null;
+      return;
+    }
+    if (ENABLE_PLAYER_INSTALL && elInstallHelpModal) {
+      elInstallHelpModal.classList.add("open");
+    }
   });
 
   const elDownloadPwaBtn = document.getElementById("download-pwa-btn");
   if (elDownloadPwaBtn) {
-    elDownloadPwaBtn.addEventListener("click", async () => {
-      if (!window.BleAppPwaExporter || !window.BleAppPwaExporter.exportProjectAsPwaZip) {
-        log("PWA exporter unavailable.", "err");
-        return;
-      }
-      try {
-        const { blob, fileName } = await window.BleAppPwaExporter.exportProjectAsPwaZip(PROJECT);
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = fileName;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        URL.revokeObjectURL(url);
-        log("Downloaded " + fileName + ".", "sys");
-      } catch (err) {
-        log("PWA download failed: " + err.message, "err");
-      }
-    });
+    elDownloadPwaBtn.addEventListener("click", downloadPwaZipFromPlayer);
   }
 
   window.addEventListener("resize", fitCanvas);
@@ -779,7 +828,7 @@ ${swBlock}${dynamicManifestBlock}
         rxUuid: "6e400002-b5a3-f393-e0a9-e50e24dcca9e",
         txUuid: "6e400003-b5a3-f393-e0a9-e50e24dcca9e"
     };
-    const DEF_WIFI = { protocol: "ws", host: "192.168.4.1", port: 81, path: "/" };
+    const DEF_WIFI = { protocol: "ws", host: "192.168.4.1", port: 81, path: "/", httpMethod: "GET" };
 
     function packCompactProject(project) {
         const b = project.ble || {};
@@ -794,14 +843,22 @@ ${swBlock}${dynamicManifestBlock}
         Object.keys(DEF_WIFI).forEach((k) => {
             if (w[k] !== undefined && w[k] !== DEF_WIFI[k]) wifiDiff[k] = w[k];
         });
-        const screens = (project.screens || []).map((scr) => [
+        const rawScreens = project.screens || [];
+        const screenIdMap = {};
+        rawScreens.forEach((scr, idx) => {
+            if (scr && scr.id) screenIdMap[scr.id] = "s" + (idx + 1);
+        });
+        const screens = rawScreens.map((scr) => [
             scr.name || "Screen1",
             (scr.widgets || []).map((wg) => {
                 const ti = WIDGET_TYPES.indexOf(wg.type);
                 const props = {};
                 if (wg.props) {
                     Object.keys(wg.props).forEach((pk) => {
-                        const val = wg.props[pk];
+                        let val = wg.props[pk];
+                        if (pk === "targetScreenId" && val && screenIdMap[val]) {
+                            val = screenIdMap[val];
+                        }
                         if (val !== undefined && val !== "" && val !== null) {
                             props[pk] = val;
                         }
@@ -814,10 +871,13 @@ ${swBlock}${dynamicManifestBlock}
                     Math.round(wg.y || 0),
                     Math.round(wg.w || 100),
                     Math.round(wg.h || 50),
+                    wg.label !== undefined && wg.label !== null ? String(wg.label) : "",
+                    wg.color || "",
                     fs,
                     props
                 ];
-            })
+            }),
+            scr.background || ""
         ]);
         const meta = [];
         meta.push(project.name || project.appName || "LogicBot Controller");
@@ -836,24 +896,36 @@ ${swBlock}${dynamicManifestBlock}
         const ble = { ...DEF_BLE, ...(meta[5] && typeof meta[5] === "object" ? meta[5] : {}) };
         const wifi = { ...DEF_WIFI, ...(meta[6] && typeof meta[6] === "object" ? meta[6] : {}) };
         let wCounter = 1;
-        const screens = (rawScreens || []).map((scr, idx) => ({
-            id: "s" + (idx + 1),
-            name: scr[0] || ("Screen" + (idx + 1)),
-            widgets: (scr[1] || []).map((w) => {
-                const type = typeof w[0] === "number" ? (WIDGET_TYPES[w[0]] || "button") : w[0];
-                const out = {
-                    id: "w" + (wCounter++),
-                    type,
-                    x: w[1],
-                    y: w[2],
-                    w: w[3],
-                    h: w[4],
-                    props: w[6] || {}
-                };
-                if (w[5] !== null && w[5] !== undefined) out.fontSize = w[5];
-                return out;
-            })
-        }));
+        const screens = (rawScreens || []).map((scr, idx) => {
+            const outScr = {
+                id: "s" + (idx + 1),
+                name: scr[0] || ("Screen" + (idx + 1)),
+                widgets: (scr[1] || []).map((w) => {
+                    const type = typeof w[0] === "number" ? (WIDGET_TYPES[w[0]] || "button") : w[0];
+                    // Support both v2 9-element tuples (with label/color) and earlier 7-element tuples
+                    const hasLabelColor = w.length >= 9;
+                    const label = hasLabelColor ? (w[5] || "") : "";
+                    const color = hasLabelColor ? (w[6] || "") : "";
+                    const fs = hasLabelColor ? w[7] : w[5];
+                    const props = hasLabelColor ? (w[8] || {}) : (w[6] || {});
+                    const out = {
+                        id: "w" + (wCounter++),
+                        type,
+                        x: w[1],
+                        y: w[2],
+                        w: w[3],
+                        h: w[4],
+                        label,
+                        props
+                    };
+                    if (color) out.color = color;
+                    if (fs !== null && fs !== undefined) out.fontSize = fs;
+                    return out;
+                })
+            };
+            if (scr[2]) outScr.background = scr[2];
+            return outScr;
+        });
         return {
             name: meta[0] || "LogicBot Controller",
             ble,
@@ -911,17 +983,46 @@ ${swBlock}${dynamicManifestBlock}
         const enablePlayerPwa = opts.enablePlayerPwa === true;
         const html = buildIndexHtml(project, {
             includeManifest: false,
-            enablePlayerDownload: enablePlayerPwa
+            enablePlayerDownload: enablePlayerPwa,
+            enablePlayerInstall: enablePlayerPwa
         });
         const runtimeJs = buildRuntimeAppJs(project, {
             registerServiceWorker: false,
             serviceWorkerPath: enablePlayerPwa ? "./player-sw.js" : "",
-            enableDynamicManifest: enablePlayerPwa
+            enablePlayerInstall: enablePlayerPwa
         }).replace(/<\/script>/gi, "<\\/script>");
         const extraScripts = enablePlayerPwa
             ? '<script src="./js/zip.min.js"></script>\n  <script src="./js/ble-app-export.js"></script>\n  '
             : "";
         return html.replace('<script src="./app.js"></script>', `${extraScripts}<script>\n${runtimeJs}\n  </script>`);
+    }
+
+    function mountStandalonePlayer(project) {
+        const html = buildIndexHtml(project, {
+            includeManifest: false,
+            enablePlayerDownload: true,
+            enablePlayerInstall: true
+        });
+        const styleMatch = html.match(/<style>([\s\S]*?)<\/style>/i);
+        const bodyMatch = html.match(/<body>([\s\S]*?)<script src="\.\/app\.js"><\/script>/i);
+        if (!styleMatch || !bodyMatch) {
+            throw new Error("Could not construct player view.");
+        }
+        document.title = project.name || project.appName || "LogicBot Controller";
+        document.querySelectorAll("style[data-player-style], style").forEach((s) => s.remove());
+        const styleEl = document.createElement("style");
+        styleEl.setAttribute("data-player-style", "1");
+        styleEl.textContent = styleMatch[1];
+        document.head.appendChild(styleEl);
+
+        document.body.innerHTML = bodyMatch[1];
+        const runtimeJs = buildRuntimeAppJs(project, {
+            registerServiceWorker: false,
+            serviceWorkerPath: "./player-sw.js",
+            enablePlayerInstall: true
+        });
+        const runner = new Function(runtimeJs);
+        runner();
     }
 
     function buildReadmeTxt(project) {
@@ -979,6 +1080,7 @@ How to host on GitHub Pages (Free HTTPS, No Server Needed):
     root.BleAppPwaExporter = {
         buildPwaFiles,
         buildStandaloneHtml,
+        mountStandalonePlayer,
         encodeProjectToHash,
         decodeProjectFromHash,
         exportProjectAsPwaZip,

@@ -1,7 +1,10 @@
-const CACHE_NAME = "microblock-app-player-v2";
+const CACHE_NAME = "microblock-app-player-v3";
 const ASSETS = [
   "./p.html",
   "./ble-app-player.html",
+  "./player-manifest.json",
+  "./images/logo/icon-192x192.png",
+  "./images/logo/icon-512x512.png",
   "./js/ble-app-export.js",
   "./js/pako.min.js",
   "./js/zip.min.js",

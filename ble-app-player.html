@@ -2,9 +2,25 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#3b82f6">
+    <meta name="apple-mobile-web-app-capable" content="yes">
     <title>Bluetooth App Player — microBlock-IDE</title>
-    <link rel="icon" href="favicon.ico" sizes="64x64">
+    <link rel="manifest" href="./player-manifest.json">
+    <link rel="icon" href="./images/logo/icon-192x192.png" type="image/png">
+    <link rel="apple-touch-icon" href="./images/logo/icon-192x192.png">
+    <script>
+        window.__deferredInstallPrompt = null;
+        window.addEventListener("beforeinstallprompt", function (e) {
+            e.preventDefault();
+            window.__deferredInstallPrompt = e;
+        });
+        if ("serviceWorker" in navigator) {
+            window.addEventListener("load", function () {
+                navigator.serviceWorker.register("./player-sw.js").catch(function () {});
+            });
+        }
+    </script>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; }
         body {
@@ -83,6 +99,7 @@
         <a href="bluetooth-app-builder.html" class="studio-link">Open Bluetooth App Builder Studio</a>
     </div>
 
+    <script src="js/zip.min.js"></script>
     <script src="js/pako.min.js"></script>
     <script src="js/ble-app-export.js"></script>
     <script>
@@ -94,18 +111,15 @@
             const listEl = document.getElementById("player-projects");
 
             function launchProject(project) {
-                if (!window.BleAppPwaExporter || !window.BleAppPwaExporter.buildStandaloneHtml) {
-                    errBox.textContent = "Standalone exporter runtime failed to load.";
+                if (!window.BleAppPwaExporter || !window.BleAppPwaExporter.mountStandalonePlayer) {
+                    errBox.textContent = "Standalone player runtime failed to load.";
                     errBox.style.display = "block";
                     return;
                 }
                 try {
                     localStorage.setItem(LAST_PLAYER_KEY, JSON.stringify(project));
                 } catch (_e) {}
-                const html = window.BleAppPwaExporter.buildStandaloneHtml(project, { enablePlayerPwa: true });
-                document.open();
-                document.write(html);
-                document.close();
+                window.BleAppPwaExporter.mountStandalonePlayer(project);
             }
 
             if (window.location.hash && window.location.hash.length > 1) {
@@ -124,7 +138,8 @@
                     const lastRaw = localStorage.getItem(LAST_PLAYER_KEY);
                     if (lastRaw) {
                         const lastProj = JSON.parse(lastRaw);
-                        if (lastProj && Array.isArray(lastProj.screens) && lastProj.screens.length > 0 && window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) {
+                        const isStandalone = (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) || window.navigator.standalone === true;
+                        if (lastProj && Array.isArray(lastProj.screens) && lastProj.screens.length > 0 && isStandalone) {
                             launchProject(lastProj);
                             return;
                         }
@@ -135,10 +150,17 @@
             try {
                 const raw = localStorage.getItem(STORE_KEY);
                 const store = raw ? JSON.parse(raw) : null;
-                const projects = (store && Array.isArray(store.projects)) ? store.projects : [];
+                const projects = (store && Array.isArray(store.projects)) ? store.projects.slice() : [];
+                const lastRaw = localStorage.getItem(LAST_PLAYER_KEY);
+                if (lastRaw) {
+                    const lastProj = JSON.parse(lastRaw);
+                    if (lastProj && Array.isArray(lastProj.screens) && !projects.some((p) => p.name === lastProj.name)) {
+                        projects.unshift(lastProj);
+                    }
+                }
                 if (projects.length === 0) {
                     const empty = document.createElement("p");
-                    empty.textContent = "No saved projects found in this browser yet. Create one in the studio or open a shared #app=... link.";
+                    empty.textContent = "No saved projects found in this browser yet. Scan a QR code or open a shared link to launch your controller.";
                     listEl.appendChild(empty);
                     return;
                 }
