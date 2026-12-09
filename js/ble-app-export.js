@@ -737,6 +737,7 @@ ${swBlock}
     deferredInstall = e;
     if (typeof window !== "undefined") window.__deferredInstallPrompt = e;
     if (!isStandalone) elInstallBtn.style.display = "inline-flex";
+    log("App is ready to be installed as PWA!", "sys");
   });
 
   window.addEventListener("appinstalled", () => {
@@ -800,11 +801,32 @@ ${swBlock}
     elDownloadPwaBtn.addEventListener("click", downloadPwaZipFromPlayer);
   }
 
+  // Keyboard shortcuts (WASD / Arrows / Space) when a D-Pad widget is on the active screen
+  document.addEventListener("keydown", (e) => {
+    if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "SELECT" || e.target.tagName === "TEXTAREA")) return;
+    const scr = getActiveScreen();
+    const dpad = scr && (scr.widgets || []).find((w) => w.type === "dpad");
+    if (!dpad) return;
+    const p = dpad.props || {};
+    const k = e.key.toLowerCase();
+    const map = {
+      w: p.upCmd || "FWD", arrowup: p.upCmd || "FWD",
+      s: p.downCmd || "BACK", arrowdown: p.downCmd || "BACK",
+      a: p.leftCmd || "LEFT", arrowleft: p.leftCmd || "LEFT",
+      d: p.rightCmd || "RIGHT", arrowright: p.rightCmd || "RIGHT",
+      " ": p.stopCmd || "STOP", x: p.stopCmd || "STOP"
+    };
+    if (!map[k]) return;
+    e.preventDefault();
+    if (!e.repeat) sendCommand(map[k]);
+  });
+
   window.addEventListener("resize", fitCanvas);
   renderTabs();
   renderWidgets();
   fitCanvas();
   log("Controller ready. Tap Connect to pair via Bluetooth or Wi-Fi.", "sys");
+  if (deferredInstall) log("App is ready to be installed as PWA!", "sys");
 })();
 `;
     }

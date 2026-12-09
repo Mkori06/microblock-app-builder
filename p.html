@@ -16,9 +16,7 @@
             window.__deferredInstallPrompt = e;
         });
         if ("serviceWorker" in navigator) {
-            window.addEventListener("load", function () {
-                navigator.serviceWorker.register("./player-sw.js").catch(function () {});
-            });
+            navigator.serviceWorker.register("./player-sw.js").catch(function () {});
         }
     </script>
     <style>
@@ -101,7 +99,7 @@
 
     <script src="js/zip.min.js"></script>
     <script src="js/pako.min.js"></script>
-    <script src="js/ble-app-export.js?v=4"></script>
+    <script src="js/ble-app-export.js?v=5"></script>
     <script>
         (function () {
             "use strict";
