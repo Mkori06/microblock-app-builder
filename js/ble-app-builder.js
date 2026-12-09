@@ -997,9 +997,41 @@
                 const btnDownloadQr = webBox.querySelector("#btn-download-qr");
                 const webShareStatus = webBox.querySelector("#web-share-status");
 
-                if (shareUrl && window.QrCodeGenerator && window.QrCodeGenerator.renderToCanvas) {
+                const renderQrIntoCanvas = () => {
+                    if (!shareUrl) {
+                        qrWrap.style.display = "none";
+                        btnDownloadQr.disabled = true;
+                        webShareStatus.textContent = "Share link unavailable (exporter module not loaded).";
+                        webShareStatus.style.color = "#fcd34d";
+                        return;
+                    }
+                    if (!window.QrCodeGenerator || !window.QrCodeGenerator.renderToCanvas) {
+                        webShareStatus.textContent = "Loading QR generator...";
+                        const s = document.createElement("script");
+                        s.src = "js/qr-generator.js?v=6";
+                        s.onload = () => {
+                            if (window.QrCodeGenerator && window.QrCodeGenerator.renderToCanvas) {
+                                renderQrIntoCanvas();
+                            } else {
+                                qrWrap.style.display = "none";
+                                btnDownloadQr.disabled = true;
+                                webShareStatus.textContent = "QR generator failed to initialize. Use Copy Link or Download PWA (.zip).";
+                                webShareStatus.style.color = "#fcd34d";
+                            }
+                        };
+                        s.onerror = () => {
+                            qrWrap.style.display = "none";
+                            btnDownloadQr.disabled = true;
+                            webShareStatus.textContent = "Could not load QR generator script. Hard-refresh (Ctrl+Shift+R) and try again.";
+                            webShareStatus.style.color = "#fcd34d";
+                        };
+                        document.head.appendChild(s);
+                        return;
+                    }
                     try {
-                        const qrMeta = window.QrCodeGenerator.renderToCanvas(qrCanvas, shareUrl, { size: 220, margin: 4, maxDisplayPx: 230 });
+                        const qrMeta = window.QrCodeGenerator.renderToCanvas(qrCanvas, shareUrl, { size: 220, margin: 4, maxDisplayPx: 260 });
+                        qrWrap.style.display = "flex";
+                        btnDownloadQr.disabled = false;
                         qrCanvas.title = `QR v${qrMeta.version} (${qrMeta.size}x${qrMeta.size}, ${qrMeta.byteLength} bytes)`;
                         if (window.location.protocol === "file:") {
                             webShareStatus.textContent = "Opened via file:// — host on GitHub Pages so phones can open the QR link over HTTPS.";
@@ -1013,10 +1045,8 @@
                         webShareStatus.textContent = `QR unavailable (${err.message}). Use Copy Link or Download PWA (.zip).`;
                         webShareStatus.style.color = "#fcd34d";
                     }
-                } else {
-                    qrWrap.style.display = "none";
-                    btnDownloadQr.disabled = true;
-                }
+                };
+                renderQrIntoCanvas();
 
                 btnOpenApp.addEventListener("click", () => {
                     if (!shareUrl) return;

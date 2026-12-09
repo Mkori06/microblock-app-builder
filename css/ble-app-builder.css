@@ -1612,6 +1612,11 @@ html, body {
     border: 1px solid var(--panel-border);
 }
 
+.modal-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
 .modal-btn.secondary {
     background: var(--card-bg);
     color: var(--text-primary);

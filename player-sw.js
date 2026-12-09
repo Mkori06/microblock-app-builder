@@ -1,4 +1,4 @@
-const CACHE_NAME = "microblock-app-player-v5";
+const CACHE_NAME = "microblock-app-player-v6";
 const ASSETS = [
   "./p.html",
   "./ble-app-player.html",
