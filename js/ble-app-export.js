@@ -99,6 +99,7 @@ self.addEventListener("fetch", (event) => {
     function buildIndexHtml(project, options) {
         const opts = options || {};
         const includeManifest = opts.includeManifest !== false;
+        const enablePlayerDownload = opts.enablePlayerDownload === true;
         const appName = project.name || project.appName || "LogicBot Controller";
         const accent = (project.theme && project.theme.accent) || "#3b82f6";
         const bg = (project.theme && project.theme.background) || "#0f172a";
@@ -106,6 +107,9 @@ self.addEventListener("fetch", (event) => {
         const iconTag = includeManifest
             ? '\n  <link rel="icon" href="./icon.svg" type="image/svg+xml">'
             : '\n  <link rel="icon" href="favicon.ico" sizes="64x64">';
+        const downloadBtnHtml = enablePlayerDownload
+            ? '\n        <button type="button" id="download-pwa-btn" class="pill-btn" title="Download standalone PWA (.zip)">PWA .zip</button>'
+            : "";
 
         return `<!DOCTYPE html>
 <html lang="en">
@@ -179,7 +183,7 @@ self.addEventListener("fetch", (event) => {
         <span class="app-title" id="app-title">${escapeHtml(appName)}</span>
       </div>
       <div class="topbar-actions">
-        <button type="button" id="install-btn" class="pill-btn primary" style="display:none;">Install App</button>
+        <button type="button" id="install-btn" class="pill-btn primary" style="display:none;">Install App</button>${downloadBtnHtml}
         <button type="button" id="connect-btn" class="pill-btn">
           <span class="dot"></span>
           <span id="connect-label">Connect</span>
@@ -236,6 +240,8 @@ self.addEventListener("fetch", (event) => {
     function buildRuntimeAppJs(project, options) {
         const opts = options || {};
         const registerServiceWorker = opts.registerServiceWorker !== false;
+        const serviceWorkerPath = opts.serviceWorkerPath || (registerServiceWorker ? "./sw.js" : "");
+        const enableDynamicManifest = opts.enableDynamicManifest === true;
         const cleanConfig = JSON.stringify({
             appName: project.name || project.appName || "LogicBot Controller",
             ble: project.ble,
@@ -245,8 +251,11 @@ self.addEventListener("fetch", (event) => {
             activeScreenId: project.activeScreenId || (project.screens[0] && project.screens[0].id),
             screens: project.screens
         }).replace(/<\//g, "<\\/");
-        const swBlock = registerServiceWorker
-            ? `\n  if ("serviceWorker" in navigator) {\n    window.addEventListener("load", () => {\n      navigator.serviceWorker.register("./sw.js").catch(() => {});\n    });\n  }\n`
+        const swBlock = serviceWorkerPath
+            ? `\n  if ("serviceWorker" in navigator) {\n    window.addEventListener("load", () => {\n      navigator.serviceWorker.register(${JSON.stringify(serviceWorkerPath)}).catch(() => {});\n    });\n  }\n`
+            : "";
+        const dynamicManifestBlock = enableDynamicManifest
+            ? `\n  (function attachDynamicPwaManifest() {\n    try {\n      const makePngIcon = (sz) => {\n        const c = document.createElement("canvas");\n        c.width = sz; c.height = sz;\n        const ctx = c.getContext("2d");\n        const r = Math.round(sz * 0.22);\n        ctx.fillStyle = (PROJECT.theme && PROJECT.theme.background) || "#0f172a";\n        ctx.beginPath();\n        ctx.moveTo(r, 0); ctx.arcTo(sz, 0, sz, sz, r); ctx.arcTo(sz, sz, 0, sz, r);\n        ctx.arcTo(0, sz, 0, 0, r); ctx.arcTo(0, 0, sz, 0, r); ctx.closePath();\n        ctx.fill();\n        ctx.strokeStyle = (PROJECT.theme && PROJECT.theme.accent) || "#3b82f6";\n        ctx.lineWidth = Math.max(4, Math.round(sz * 0.05));\n        ctx.lineCap = "round"; ctx.lineJoin = "round";\n        ctx.beginPath();\n        const cx = sz * 0.5, cy = sz * 0.5, u = sz * 0.2;\n        ctx.moveTo(cx - u * 0.65, cy - u * 0.65); ctx.lineTo(cx + u * 0.65, cy + u * 0.65);\n        ctx.lineTo(cx, cy + u * 1.3); ctx.lineTo(cx, cy - u * 1.3);\n        ctx.lineTo(cx + u * 0.65, cy - u * 0.65); ctx.lineTo(cx - u * 0.65, cy + u * 0.65);\n        ctx.stroke();\n        return c.toDataURL("image/png");\n      };\n      const manifest = {\n        name: PROJECT.appName || "LogicBot Controller",\n        short_name: (PROJECT.appName || "LogicBot").slice(0, 12),\n        start_url: window.location.href,\n        scope: "./",\n        display: "standalone",\n        orientation: "portrait",\n        background_color: (PROJECT.theme && PROJECT.theme.background) || "#0f172a",\n        theme_color: (PROJECT.theme && PROJECT.theme.accent) || "#3b82f6",\n        icons: [\n          { src: makePngIcon(192), sizes: "192x192", type: "image/png", purpose: "any" },\n          { src: makePngIcon(512), sizes: "512x512", type: "image/png", purpose: "any" }\n        ]\n      };\n      const blobUrl = URL.createObjectURL(new Blob([JSON.stringify(manifest)], { type: "application/manifest+json" }));\n      const link = document.createElement("link");\n      link.rel = "manifest";\n      link.href = blobUrl;\n      document.head.appendChild(link);\n    } catch (_e) {}\n  })();\n`
             : "";
 
         return `(function () {
@@ -257,7 +266,7 @@ self.addEventListener("fetch", (event) => {
     "fa-bolt": "⚡", "fa-power-off": "⏻", "fa-lightbulb": "💡",
     "fa-play": "▶", "fa-stop": "■", "fa-rocket": "🚀"
   };
-${swBlock}
+${swBlock}${dynamicManifestBlock}
 
   let activeScreenId = PROJECT.activeScreenId || PROJECT.screens[0].id;
   let deferredInstall = null;
@@ -710,6 +719,30 @@ ${swBlock}
     elInstallBtn.style.display = "none";
   });
 
+  const elDownloadPwaBtn = document.getElementById("download-pwa-btn");
+  if (elDownloadPwaBtn) {
+    elDownloadPwaBtn.addEventListener("click", async () => {
+      if (!window.BleAppPwaExporter || !window.BleAppPwaExporter.exportProjectAsPwaZip) {
+        log("PWA exporter unavailable.", "err");
+        return;
+      }
+      try {
+        const { blob, fileName } = await window.BleAppPwaExporter.exportProjectAsPwaZip(PROJECT);
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = fileName;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        log("Downloaded " + fileName + ".", "sys");
+      } catch (err) {
+        log("PWA download failed: " + err.message, "err");
+      }
+    });
+  }
+
   window.addEventListener("resize", fitCanvas);
   renderTabs();
   renderWidgets();
@@ -717,6 +750,25 @@ ${swBlock}
   log("Controller ready. Tap Connect to pair via Bluetooth or Wi-Fi.", "sys");
 })();
 `;
+    }
+
+    function bytesToBase64Url(bytes) {
+        let bin = "";
+        for (let i = 0; i < bytes.length; i += 1) {
+            bin += String.fromCharCode(bytes[i]);
+        }
+        return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    }
+
+    function base64UrlToBytes(token) {
+        const base64 = token.replace(/-/g, "+").replace(/_/g, "/");
+        const padded = base64 + "=".repeat((4 - (base64.length % 4)) % 4);
+        const bin = atob(padded);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i += 1) {
+            bytes[i] = bin.charCodeAt(i);
+        }
+        return bytes;
     }
 
     function encodeProjectToHash(project) {
@@ -729,36 +781,50 @@ ${swBlock}
             activeScreenId: project.activeScreenId || (project.screens && project.screens[0] && project.screens[0].id),
             screens: project.screens || []
         };
-        const bytes = new TextEncoder().encode(JSON.stringify(compact));
-        let bin = "";
-        for (let i = 0; i < bytes.length; i += 1) {
-            bin += String.fromCharCode(bytes[i]);
+        const rawBytes = new TextEncoder().encode(JSON.stringify(compact));
+        if (root.pako && typeof root.pako.deflateRaw === "function") {
+            const compressed = root.pako.deflateRaw(rawBytes);
+            return "z:" + bytesToBase64Url(compressed);
         }
-        return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+        return bytesToBase64Url(rawBytes);
     }
 
     function decodeProjectFromHash(hashValue) {
         const raw = String(hashValue || "").replace(/^#/, "");
         const token = raw.startsWith("app=") ? raw.slice(4) : raw;
         if (!token) return null;
-        const base64 = token.replace(/-/g, "+").replace(/_/g, "/");
-        const padded = base64 + "=".repeat((4 - (base64.length % 4)) % 4);
-        const bin = atob(padded);
-        const bytes = new Uint8Array(bin.length);
-        for (let i = 0; i < bin.length; i += 1) {
-            bytes[i] = bin.charCodeAt(i);
+        let jsonBytes;
+        if (token.startsWith("z:")) {
+            if (!root.pako || typeof root.pako.inflateRaw !== "function") {
+                throw new Error("Compression runtime (pako) not loaded.");
+            }
+            jsonBytes = root.pako.inflateRaw(base64UrlToBytes(token.slice(2)));
+        } else {
+            jsonBytes = base64UrlToBytes(token);
         }
-        const parsed = JSON.parse(new TextDecoder().decode(bytes));
+        const parsed = JSON.parse(new TextDecoder().decode(jsonBytes));
         if (!parsed || !Array.isArray(parsed.screens) || parsed.screens.length === 0) {
             throw new Error("Invalid app payload.");
         }
         return parsed;
     }
 
-    function buildStandaloneHtml(project) {
-        const html = buildIndexHtml(project, { includeManifest: false });
-        const runtimeJs = buildRuntimeAppJs(project, { registerServiceWorker: false }).replace(/<\/script>/gi, "<\\/script>");
-        return html.replace('<script src="./app.js"></script>', `<script>\n${runtimeJs}\n  </script>`);
+    function buildStandaloneHtml(project, options) {
+        const opts = options || {};
+        const enablePlayerPwa = opts.enablePlayerPwa === true;
+        const html = buildIndexHtml(project, {
+            includeManifest: false,
+            enablePlayerDownload: enablePlayerPwa
+        });
+        const runtimeJs = buildRuntimeAppJs(project, {
+            registerServiceWorker: false,
+            serviceWorkerPath: enablePlayerPwa ? "./player-sw.js" : "",
+            enableDynamicManifest: enablePlayerPwa
+        }).replace(/<\/script>/gi, "<\\/script>");
+        const extraScripts = enablePlayerPwa
+            ? '<script src="./js/zip.min.js"></script>\n  <script src="./js/ble-app-export.js"></script>\n  '
+            : "";
+        return html.replace('<script src="./app.js"></script>', `${extraScripts}<script>\n${runtimeJs}\n  </script>`);
     }
 
     function buildReadmeTxt(project) {

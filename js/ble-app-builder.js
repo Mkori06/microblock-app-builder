@@ -964,29 +964,74 @@
                     shareUrl = new URL(`ble-app-player.html#app=${hashToken}`, window.location.href).href;
                 }
                 webBox.innerHTML = `
-                    <h3><i class="fab fa-github"></i> Run / Host on GitHub Pages (No Server Required)</h3>
-                    <p style="font-size:12px; color:#cbd5e1;">
-                        Run this controller immediately on any browser or phone over HTTPS — or download the <strong>PWA (.zip)</strong> below and upload its extracted files (including <code>.nojekyll</code>) to a GitHub Pages repository for full home-screen installation.
-                    </p>
-                    <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-                        <button type="button" id="btn-open-standalone-app" class="modal-btn primary" ${shareUrl ? "" : "disabled"}>
-                            <i class="fas fa-external-link-alt"></i> Open Standalone App
-                        </button>
-                        <button type="button" id="btn-copy-app-link" class="modal-btn secondary" ${shareUrl ? "" : "disabled"}>
-                            <i class="fas fa-link"></i> Copy Shareable Link
-                        </button>
+                    <h3><i class="fab fa-github"></i> Run / Install PWA via QR Code &amp; Link (No Server Required)</h3>
+                    <div style="display:flex; gap:14px; align-items:center; flex-wrap:wrap;">
+                        <div id="share-qr-wrap" style="display:flex; flex-direction:column; align-items:center; gap:5px; background:#ffffff; padding:8px; border-radius:10px; flex-shrink:0;">
+                            <canvas id="share-qr-canvas" width="176" height="176" style="display:block; width:176px; height:176px; image-rendering:pixelated;"></canvas>
+                        </div>
+                        <div style="flex:1; min-width:220px; display:flex; flex-direction:column; gap:10px;">
+                            <p style="font-size:12px; color:#cbd5e1;">
+                                Scan this QR code on your phone to open the live controller link, tap <strong>Install App</strong> (Chrome/Edge) to install it as a PWA, or tap <strong>PWA .zip</strong> on the player / below to download the offline package.
+                            </p>
+                            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                                <button type="button" id="btn-open-standalone-app" class="modal-btn primary" ${shareUrl ? "" : "disabled"}>
+                                    <i class="fas fa-external-link-alt"></i> Open App
+                                </button>
+                                <button type="button" id="btn-copy-app-link" class="modal-btn secondary" ${shareUrl ? "" : "disabled"}>
+                                    <i class="fas fa-link"></i> Copy Link
+                                </button>
+                                <button type="button" id="btn-download-qr" class="modal-btn secondary" ${shareUrl ? "" : "disabled"}>
+                                    <i class="fas fa-qrcode"></i> Download QR
+                                </button>
+                            </div>
+                            <div id="web-share-status" style="font-size:12px; color:#94a3b8;"></div>
+                        </div>
                     </div>
-                    <div id="web-share-status" style="font-size:12px; color:#94a3b8;"></div>
                 `;
                 body.appendChild(webBox);
 
+                const qrWrap = webBox.querySelector("#share-qr-wrap");
+                const qrCanvas = webBox.querySelector("#share-qr-canvas");
                 const btnOpenApp = webBox.querySelector("#btn-open-standalone-app");
                 const btnCopyLink = webBox.querySelector("#btn-copy-app-link");
+                const btnDownloadQr = webBox.querySelector("#btn-download-qr");
                 const webShareStatus = webBox.querySelector("#web-share-status");
+
+                if (shareUrl && window.QrCodeGenerator && window.QrCodeGenerator.renderToCanvas) {
+                    try {
+                        const qrMeta = window.QrCodeGenerator.renderToCanvas(qrCanvas, shareUrl, { size: 176, margin: 3 });
+                        qrCanvas.title = `QR v${qrMeta.version} (${qrMeta.byteLength} bytes)`;
+                        if (window.location.protocol === "file:") {
+                            webShareStatus.textContent = "Opened via file:// — host on GitHub Pages so phones can open the QR link over HTTPS.";
+                            webShareStatus.style.color = "#fcd34d";
+                        } else {
+                            webShareStatus.textContent = `QR ready (${shareUrl.length} chars). Scan with your phone camera!`;
+                        }
+                    } catch (err) {
+                        qrWrap.style.display = "none";
+                        btnDownloadQr.disabled = true;
+                        webShareStatus.textContent = `QR unavailable (${err.message}). Use Copy Link or Download PWA (.zip).`;
+                        webShareStatus.style.color = "#fcd34d";
+                    }
+                } else {
+                    qrWrap.style.display = "none";
+                    btnDownloadQr.disabled = true;
+                }
 
                 btnOpenApp.addEventListener("click", () => {
                     if (!shareUrl) return;
                     window.open(shareUrl, "_blank", "noopener");
+                });
+
+                btnDownloadQr.addEventListener("click", () => {
+                    if (!qrCanvas) return;
+                    qrCanvas.toBlob((blob) => {
+                        if (!blob) return;
+                        const slug = (window.BleAppPwaExporter && window.BleAppPwaExporter.slugify(target.name || target.appName)) || "logicbot-app";
+                        triggerBlobDownload(blob, `${slug}-qr.png`);
+                        webShareStatus.textContent = `Downloaded ${slug}-qr.png.`;
+                        webShareStatus.style.color = "#6ee7b7";
+                    }, "image/png");
                 });
 
                 btnCopyLink.addEventListener("click", async () => {

@@ -83,11 +83,13 @@
         <a href="bluetooth-app-builder.html" class="studio-link">Open Bluetooth App Builder Studio</a>
     </div>
 
+    <script src="js/pako.min.js"></script>
     <script src="js/ble-app-export.js"></script>
     <script>
         (function () {
             "use strict";
             const STORE_KEY = "microblock_ble_app_builder_projects_v1";
+            const LAST_PLAYER_KEY = "microblock_ble_last_player_app_v1";
             const errBox = document.getElementById("player-error");
             const listEl = document.getElementById("player-projects");
 
@@ -97,7 +99,10 @@
                     errBox.style.display = "block";
                     return;
                 }
-                const html = window.BleAppPwaExporter.buildStandaloneHtml(project);
+                try {
+                    localStorage.setItem(LAST_PLAYER_KEY, JSON.stringify(project));
+                } catch (_e) {}
+                const html = window.BleAppPwaExporter.buildStandaloneHtml(project, { enablePlayerPwa: true });
                 document.open();
                 document.write(html);
                 document.close();
@@ -114,6 +119,17 @@
                     errBox.textContent = "Could not load shared app link: " + err.message;
                     errBox.style.display = "block";
                 }
+            } else {
+                try {
+                    const lastRaw = localStorage.getItem(LAST_PLAYER_KEY);
+                    if (lastRaw) {
+                        const lastProj = JSON.parse(lastRaw);
+                        if (lastProj && Array.isArray(lastProj.screens) && lastProj.screens.length > 0 && window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) {
+                            launchProject(lastProj);
+                            return;
+                        }
+                    }
+                } catch (_e) {}
             }
 
             try {
