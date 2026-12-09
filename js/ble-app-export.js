@@ -125,7 +125,7 @@ self.addEventListener("fetch", (event) => {
     :root { --accent: ${escapeHtml(accent)}; --bg: ${escapeHtml(bg)}; }
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
     html, body { height: 100%; background: #020617; color: #f8fafc; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; overflow: hidden; }
-    .app-shell { display: flex; flex-direction: column; height: 100%; max-width: 540px; margin: 0 auto; background: var(--bg); }
+    .app-shell { display: flex; flex-direction: column; height: 100%; max-width: 460px; margin: 0 auto; background: var(--bg); }
     .topbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; background: #1e293b; border-bottom: 1px solid rgba(255,255,255,0.08); flex-shrink: 0; }
     .topbar-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
     .app-title { font-size: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -138,8 +138,9 @@ self.addEventListener("fetch", (event) => {
     .screen-tabs { display: flex; gap: 6px; padding: 6px 10px; background: rgba(15,23,42,0.85); border-bottom: 1px solid rgba(255,255,255,0.06); overflow-x: auto; flex-shrink: 0; }
     .screen-tab { border: 1px solid #334155; background: #1e293b; color: #cbd5e1; border-radius: 999px; padding: 4px 10px; font-size: 11px; font-weight: 600; cursor: pointer; white-space: nowrap; }
     .screen-tab.active { background: var(--accent); border-color: var(--accent); color: #fff; }
-    .stage { flex: 1; position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; }
-    .canvas { position: relative; transform-origin: center center; touch-action: manipulation; }
+    .stage { flex: 1; position: relative; overflow-y: auto; overflow-x: hidden; display: flex; align-items: flex-start; justify-content: center; }
+    .canvas-wrap { position: relative; flex-shrink: 0; }
+    .canvas { position: relative; transform-origin: top left; touch-action: manipulation; }
     .widget { position: absolute; }
     .w-btn { width: 100%; height: 100%; border: none; border-radius: 10px; color: #fff; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 7px; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.3); user-select: none; touch-action: manipulation; }
     .w-btn:active, .w-btn.pressed { transform: scale(0.96); filter: brightness(1.12); }
@@ -194,7 +195,9 @@ self.addEventListener("fetch", (event) => {
     </header>
     <div class="screen-tabs" id="screen-tabs" style="display:none;"></div>
     <main class="stage" id="stage">
-      <div class="canvas" id="canvas"></div>
+      <div class="canvas-wrap" id="canvas-wrap">
+        <div class="canvas" id="canvas"></div>
+      </div>
     </main>
     <section class="log-drawer" id="log-drawer">
       <button type="button" class="log-toggle" id="log-toggle">
@@ -288,6 +291,7 @@ ${swBlock}
   const wifi = { connected: false, proto: "ws", socket: null, baseUrl: "" };
 
   const elStage = document.getElementById("stage");
+  const elCanvasWrap = document.getElementById("canvas-wrap");
   const elCanvas = document.getElementById("canvas");
   const elTabs = document.getElementById("screen-tabs");
   const elConnectBtn = document.getElementById("connect-btn");
@@ -322,10 +326,14 @@ ${swBlock}
   function fitCanvas() {
     const cw = (PROJECT.screen && PROJECT.screen.width) || 393;
     const ch = (PROJECT.screen && PROJECT.screen.height) || 852;
+    const scale = Math.min(elStage.clientWidth / cw, 1);
     elCanvas.style.width = cw + "px";
     elCanvas.style.height = ch + "px";
-    const scale = Math.min(elStage.clientWidth / cw, elStage.clientHeight / ch, 1.35);
     elCanvas.style.transform = "scale(" + scale + ")";
+    if (elCanvasWrap) {
+      elCanvasWrap.style.width = Math.round(cw * scale) + "px";
+      elCanvasWrap.style.height = Math.round(ch * scale) + "px";
+    }
   }
 
   function renderTabs() {
@@ -904,7 +912,8 @@ ${swBlock}
                     const type = typeof w[0] === "number" ? (WIDGET_TYPES[w[0]] || "button") : w[0];
                     // Support both v2 9-element tuples (with label/color) and earlier 7-element tuples
                     const hasLabelColor = w.length >= 9;
-                    const label = hasLabelColor ? (w[5] || "") : "";
+                    const defLabels = { button: "Button", switch: "Switch", slider: "Slider", dpad: "D-Pad", display: "Sensor", led: "Status", label: "Label" };
+                    const label = hasLabelColor ? (w[5] || "") : (defLabels[type] || "Control");
                     const color = hasLabelColor ? (w[6] || "") : "";
                     const fs = hasLabelColor ? w[7] : w[5];
                     const props = hasLabelColor ? (w[8] || {}) : (w[6] || {});
