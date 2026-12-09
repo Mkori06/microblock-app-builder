@@ -958,10 +958,16 @@
 
                 const webBox = document.createElement("div");
                 webBox.className = "template-preview-card";
+                const PUBLIC_PLAYER_BASE = "https://mkori06.github.io/microblock-app-builder/";
+                const isLocalOrInsecure = window.location.protocol !== "https:"
+                    || window.location.hostname === "localhost"
+                    || window.location.hostname === "127.0.0.1"
+                    || window.location.hostname === "0.0.0.0";
                 let shareUrl = "";
                 if (window.BleAppPwaExporter && window.BleAppPwaExporter.encodeProjectToHash) {
                     const hashToken = window.BleAppPwaExporter.encodeProjectToHash(target);
-                    shareUrl = new URL(`p.html#${hashToken}`, window.location.href).href;
+                    const baseHref = isLocalOrInsecure ? PUBLIC_PLAYER_BASE : window.location.href;
+                    shareUrl = new URL(`p.html#${hashToken}`, baseHref).href;
                 }
                 webBox.innerHTML = `
                     <h3><i class="fab fa-github"></i> Run / Install PWA via QR Code &amp; Link (No Server Required)</h3>
@@ -1033,12 +1039,9 @@
                         qrWrap.style.display = "flex";
                         btnDownloadQr.disabled = false;
                         qrCanvas.title = `QR v${qrMeta.version} (${qrMeta.size}x${qrMeta.size}, ${qrMeta.byteLength} bytes)`;
-                        if (window.location.protocol === "file:") {
-                            webShareStatus.textContent = "Opened via file:// — host on GitHub Pages so phones can open the QR link over HTTPS.";
-                            webShareStatus.style.color = "#fcd34d";
-                        } else {
-                            webShareStatus.textContent = `Compact QR v${qrMeta.version} (${qrMeta.size}×${qrMeta.size}, ${shareUrl.length} chars). Scan with your phone camera!`;
-                        }
+                        const shareOrigin = new URL(shareUrl).origin;
+                        webShareStatus.textContent = `QR v${qrMeta.version} (${qrMeta.size}×${qrMeta.size}, ${shareUrl.length} chars) → ${shareOrigin}/... Scan on your phone!`;
+                        webShareStatus.style.color = "#94a3b8";
                     } catch (err) {
                         qrWrap.style.display = "none";
                         btnDownloadQr.disabled = true;
