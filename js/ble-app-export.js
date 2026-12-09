@@ -1030,8 +1030,9 @@ ${swBlock}
             serviceWorkerPath: "./player-sw.js",
             enablePlayerInstall: true
         });
-        const runner = new Function(runtimeJs);
-        runner();
+        const scriptEl = document.createElement("script");
+        scriptEl.textContent = runtimeJs;
+        document.body.appendChild(scriptEl);
     }
 
     function buildReadmeTxt(project) {
